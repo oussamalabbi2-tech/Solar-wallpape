@@ -1,0 +1,2650 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>سوبر والبيبر سولار</title>
+<style>
+  :root {
+    --bg: #000000;
+    --surface: rgba(14, 14, 18, 0.84);
+    --border: rgba(255, 255, 255, 0.11);
+    --border-strong: rgba(255, 255, 255, 0.20);
+    --text: #f6f6f8;
+    --text-dim: rgba(246, 246, 248, 0.64);
+    --accent: #ff9d2e;
+    --accent-2: #ff4e00;
+    --accent-soft: rgba(255, 157, 46, 0.16);
+    --safe-top: env(safe-area-inset-top, 12px);
+    --safe-bottom: env(safe-area-inset-bottom, 16px);
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    background: #000000;
+    color: var(--text);
+    font-family: "SF Arabic", "Cairo", "Tajawal", "Noto Sans Arabic", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    overflow: hidden;
+    touch-action: manipulation;
+  }
+
+  #app {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #000000;
+  }
+
+  #solarCanvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    z-index: 1;
+    cursor: pointer;
+  }
+
+  .amoled-vignette {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+    background: radial-gradient(circle at 50% 50%, rgba(0,0,0,0) 48%, rgba(0,0,0,0.44) 100%);
+    transition: opacity 0.6s ease;
+  }
+
+  /* Mock Phone Overlay */
+  .phone-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    pointer-events: none;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: calc(var(--safe-top) + 6px) 22px calc(var(--safe-bottom) + 18px);
+    transition: opacity 0.45s ease;
+  }
+  .phone-overlay.hidden {
+    opacity: 0;
+  }
+
+  /* Show mock status bar only in pure fullscreen mode to avoid overlapping studio header */
+  .mock-status {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+    color: rgba(255,255,255,0.82);
+    direction: ltr;
+    opacity: 0;
+    transition: opacity 0.35s ease;
+  }
+  .mock-status.visible {
+    opacity: 0.88;
+  }
+
+  .mock-status .status-icons {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .battery-pill {
+    width: 22px;
+    height: 11px;
+    border: 1.5px solid rgba(255,255,255,0.68);
+    border-radius: 3px;
+    padding: 1.5px;
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+  .battery-pill::after {
+    content: "";
+    position: absolute;
+    right: -3.5px;
+    top: 2px;
+    width: 2px;
+    height: 4px;
+    background: rgba(255,255,255,0.6);
+    border-radius: 0 1px 1px 0;
+  }
+  .battery-fill {
+    height: 100%;
+    width: 78%;
+    background: rgba(255,255,255,0.85);
+    border-radius: 1px;
+  }
+
+  .clock-wrap {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 15%;
+    text-align: center;
+    transition: transform 0.85s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.55s ease, top 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+    pointer-events: none;
+  }
+  .clock-wrap.mode-aod {
+    top: 17%;
+    opacity: 0.80;
+    transform: scale(0.92);
+  }
+  .clock-wrap.mode-lock {
+    top: 12%;
+    opacity: 0.96;
+    transform: scale(1);
+  }
+  .clock-wrap.mode-home {
+    top: 10%;
+    opacity: 0.94;
+    transform: scale(0.88);
+  }
+
+  .clock-time {
+    font-size: clamp(50px, 14vw, 82px);
+    font-weight: 200;
+    line-height: 0.96;
+    letter-spacing: -2px;
+    color: #ffffff;
+    text-shadow: 0 4px 24px rgba(0, 0, 0, 0.72);
+    font-variant-numeric: tabular-nums;
+    direction: ltr;
+  }
+  .clock-wrap.style-bold .clock-time {
+    font-weight: 700;
+    letter-spacing: -3px;
+  }
+  .clock-wrap.style-vertical .clock-time {
+    font-size: clamp(46px, 12vw, 68px);
+    line-height: 0.88;
+    font-weight: 300;
+    white-space: pre-line;
+  }
+
+  .clock-date {
+    margin-top: 8px;
+    font-size: 13.5px;
+    font-weight: 500;
+    color: rgba(255, 255, 255, 0.76);
+    letter-spacing: 0.2px;
+    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.78);
+  }
+
+  .aod-dot {
+    margin-top: 10px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 11px;
+    border-radius: 999px;
+    background: rgba(255,255,255,0.07);
+    border: 1px solid rgba(255,255,255,0.10);
+    font-size: 11px;
+    color: rgba(255,255,255,0.72);
+  }
+
+  .fp-hint {
+    position: absolute;
+    left: 50%;
+    bottom: 14%;
+    transform: translateX(-50%);
+    width: 54px;
+    height: 54px;
+    border-radius: 50%;
+    border: 1.2px solid rgba(255,255,255,0.24);
+    background: rgba(0,0,0,0.32);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.45s ease;
+    box-shadow: 0 0 24px rgba(255, 160, 60, 0.14);
+  }
+  .fp-hint.visible {
+    opacity: 0.86;
+  }
+  .fp-hint svg {
+    width: 26px;
+    height: 26px;
+    stroke: rgba(255,255,255,0.85);
+  }
+
+  .mock-dock {
+    position: absolute;
+    left: 50%;
+    bottom: 128px;
+    transform: translateX(-50%) translateY(16px);
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 10px 16px;
+    border-radius: 26px;
+    background: rgba(255, 255, 255, 0.08);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.5s ease, transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .mock-dock.visible {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+  .dock-icon {
+    width: 42px;
+    height: 42px;
+    border-radius: 13px;
+    background: linear-gradient(145deg, rgba(255,255,255,0.18), rgba(255,255,255,0.06));
+    border: 1px solid rgba(255,255,255,0.14);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .dock-icon svg {
+    width: 20px;
+    height: 20px;
+    stroke: rgba(255,255,255,0.94);
+  }
+
+  .tap-hint {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, 152px);
+    z-index: 4;
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: rgba(0,0,0,0.62);
+    border: 1px solid rgba(255,255,255,0.14);
+    backdrop-filter: blur(8px);
+    font-size: 11.5px;
+    color: rgba(255,255,255,0.82);
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.45s ease;
+    white-space: nowrap;
+  }
+  .tap-hint.visible {
+    opacity: 1;
+  }
+
+  /* Top studio bar */
+  .studio-header {
+    position: absolute;
+    top: calc(var(--safe-top) + 4px);
+    left: 14px;
+    right: 14px;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    transition: opacity 0.35s ease, transform 0.35s ease;
+  }
+  .studio-header.hidden {
+    opacity: 0;
+    transform: translateY(-16px);
+    pointer-events: none;
+  }
+
+  .brand-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 13px;
+    border-radius: 999px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+  }
+  .brand-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: radial-gradient(circle, #fff2b2 0%, var(--accent) 55%, var(--accent-2) 100%);
+    box-shadow: 0 0 10px var(--accent);
+  }
+  .brand-name {
+    font-size: 12.5px;
+    font-weight: 800;
+    letter-spacing: 0.2px;
+  }
+  .brand-tag {
+    font-size: 10px;
+    color: var(--accent);
+    background: var(--accent-soft);
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-weight: 700;
+  }
+
+  .header-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .icon-btn {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    color: var(--text);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: transform 0.16s ease, border-color 0.2s ease, background 0.2s ease;
+  }
+  .icon-btn:active {
+    transform: scale(0.92);
+  }
+  .icon-btn.active {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+  .icon-btn svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  /* Bottom bar */
+  .bottom-bar {
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    bottom: calc(var(--safe-bottom) + 10px);
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-width: 520px;
+    margin: 0 auto;
+    transition: opacity 0.35s ease, transform 0.35s ease;
+  }
+  .bottom-bar.hidden {
+    opacity: 0;
+    transform: translateY(24px);
+    pointer-events: none;
+  }
+
+  /* Quick planet switcher strip */
+  .planet-strip {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding: 2px 2px;
+  }
+  .planet-strip::-webkit-scrollbar {
+    display: none;
+  }
+  .planet-pill {
+    flex-shrink: 0;
+    border: 1px solid var(--border);
+    background: rgba(12, 12, 16, 0.78);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    color: var(--text-dim);
+    padding: 6px 12px 6px 9px;
+    border-radius: 999px;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    cursor: pointer;
+    transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
+  }
+  .planet-pill.active {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: #ffffff;
+  }
+  .planet-mini-orb {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .state-bar {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    padding: 5px;
+    border-radius: 18px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+  }
+
+  .state-btn {
+    border: none;
+    background: transparent;
+    color: var(--text-dim);
+    padding: 9px 8px;
+    border-radius: 13px;
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    transition: background 0.25s ease, color 0.25s ease, transform 0.15s ease;
+  }
+  .state-btn:active {
+    transform: scale(0.96);
+  }
+  .state-btn.active {
+    background: linear-gradient(135deg, rgba(255, 165, 50, 0.22), rgba(255, 85, 0, 0.16));
+    color: #ffffff;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.24);
+  }
+  .state-btn svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  .action-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .btn-primary {
+    flex: 1;
+    border: none;
+    height: 48px;
+    border-radius: 16px;
+    background: linear-gradient(135deg, var(--accent) 0%, var(--accent-2) 100%);
+    color: #090603;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 800;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    box-shadow: 0 8px 26px rgba(0, 0, 0, 0.45);
+    transition: transform 0.15s ease, filter 0.2s ease;
+  }
+  .btn-primary:active {
+    transform: scale(0.97);
+    filter: brightness(0.94);
+  }
+  .btn-primary svg {
+    width: 18px;
+    height: 18px;
+    stroke: #090603;
+  }
+
+  .btn-secondary {
+    height: 48px;
+    padding: 0 16px;
+    border-radius: 16px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    transition: transform 0.15s ease, border-color 0.2s ease;
+  }
+  .btn-secondary:active {
+    transform: scale(0.96);
+  }
+  .btn-secondary svg {
+    width: 17px;
+    height: 17px;
+  }
+
+  /* Customization Drawer */
+  .drawer-backdrop {
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    background: rgba(0,0,0,0.46);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.28s ease;
+  }
+  .drawer-backdrop.open {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .drawer {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 21;
+    max-width: 560px;
+    margin: 0 auto;
+    max-height: 76vh;
+    background: rgba(12, 12, 16, 0.95);
+    backdrop-filter: blur(26px);
+    -webkit-backdrop-filter: blur(26px);
+    border-top-left-radius: 26px;
+    border-top-right-radius: 26px;
+    border: 1px solid var(--border-strong);
+    border-bottom: none;
+    display: flex;
+    flex-direction: column;
+    transform: translateY(104%);
+    transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+    padding-bottom: var(--safe-bottom);
+  }
+  .drawer.open {
+    transform: translateY(0);
+  }
+
+  .drawer-handle {
+    width: 38px;
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(255,255,255,0.22);
+    margin: 10px auto 4px;
+  }
+
+  .drawer-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 18px 12px;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+  }
+  .drawer-title {
+    font-size: 15px;
+    font-weight: 700;
+  }
+  .drawer-close {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    border: 1px solid var(--border);
+    background: rgba(255,255,255,0.06);
+    color: var(--text);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .drawer-tabs {
+    display: flex;
+    gap: 6px;
+    padding: 10px 16px 8px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .drawer-tabs::-webkit-scrollbar {
+    display: none;
+  }
+  .tab-chip {
+    flex-shrink: 0;
+    border: 1px solid var(--border);
+    background: rgba(255,255,255,0.04);
+    color: var(--text-dim);
+    padding: 7px 13px;
+    border-radius: 999px;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+  .tab-chip.active {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .drawer-body {
+    padding: 8px 18px 20px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .tab-panel {
+    display: none;
+    flex-direction: column;
+    gap: 15px;
+  }
+  .tab-panel.active {
+    display: flex;
+  }
+
+  .theme-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 9px;
+  }
+  .theme-card {
+    border: 1px solid var(--border);
+    background: rgba(255,255,255,0.03);
+    border-radius: 14px;
+    padding: 10px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+    text-align: right;
+    color: var(--text);
+    font-family: inherit;
+    transition: border-color 0.2s ease, background 0.2s ease;
+  }
+  .theme-card.active {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+  .theme-orb {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .theme-name {
+    font-size: 12.5px;
+    font-weight: 700;
+  }
+  .theme-sub {
+    font-size: 10.5px;
+    color: var(--text-dim);
+  }
+
+  .control-row {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .control-label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: rgba(255,255,255,0.88);
+  }
+  .control-val {
+    font-size: 11.5px;
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+    direction: ltr;
+  }
+  input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 6px;
+    border-radius: 999px;
+    background: rgba(255,255,255,0.12);
+    outline: none;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #ffffff;
+    border: 2px solid var(--accent);
+    box-shadow: 0 2px 10px rgba(0,0,0,0.6);
+    cursor: pointer;
+  }
+
+  .toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 4px 0;
+  }
+  .toggle-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .toggle-title {
+    font-size: 12.5px;
+    font-weight: 600;
+  }
+  .toggle-desc {
+    font-size: 11px;
+    color: var(--text-dim);
+  }
+  .switch {
+    position: relative;
+    width: 44px;
+    height: 25px;
+    flex-shrink: 0;
+  }
+  .switch input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+  }
+  .slider-toggle {
+    position: absolute;
+    inset: 0;
+    background: rgba(255,255,255,0.14);
+    border-radius: 999px;
+    transition: background 0.25s ease;
+    cursor: pointer;
+  }
+  .slider-toggle::before {
+    content: "";
+    position: absolute;
+    width: 19px;
+    height: 19px;
+    left: 3px;
+    top: 3px;
+    border-radius: 50%;
+    background: #ffffff;
+    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .switch input:checked + .slider-toggle {
+    background: var(--accent);
+  }
+  .switch input:checked + .slider-toggle::before {
+    transform: translateX(19px);
+  }
+
+  .seg-group {
+    display: flex;
+    gap: 6px;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid var(--border);
+    padding: 4px;
+    border-radius: 12px;
+  }
+  .seg-btn {
+    flex: 1;
+    border: none;
+    background: transparent;
+    color: var(--text-dim);
+    padding: 8px 6px;
+    border-radius: 9px;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+  .seg-btn.active {
+    background: rgba(255,255,255,0.12);
+    color: #fff;
+  }
+
+  .tools-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 9px;
+  }
+  .tool-card-btn {
+    border: 1px solid var(--border);
+    background: rgba(255,255,255,0.04);
+    border-radius: 14px;
+    padding: 13px 12px;
+    color: var(--text);
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 7px;
+  }
+  .tool-card-btn:active {
+    transform: scale(0.97);
+  }
+  .tool-card-btn svg {
+    width: 20px;
+    height: 20px;
+    stroke: var(--accent);
+  }
+
+  /* Picker modal */
+  .picker-modal {
+    position: absolute;
+    inset: 0;
+    z-index: 30;
+    background: rgba(0, 0, 0, 0.82);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.28s ease;
+  }
+  .picker-modal.open {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .picker-card {
+    width: 100%;
+    max-width: 420px;
+    background: #101015;
+    border: 1px solid var(--border-strong);
+    border-radius: 28px;
+    overflow: hidden;
+    box-shadow: 0 24px 80px rgba(0,0,0,0.85);
+    transform: scale(0.94) translateY(16px);
+    transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .picker-modal.open .picker-card {
+    transform: scale(1) translateY(0);
+  }
+
+  .picker-preview-wrap {
+    position: relative;
+    height: 206px;
+    background: #000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    padding: 18px;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+  }
+
+  .mini-phone {
+    width: 78px;
+    height: 154px;
+    border-radius: 16px;
+    background: #000;
+    border: 2px solid rgba(255,255,255,0.20);
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    padding-bottom: 6px;
+    cursor: pointer;
+    transition: transform 0.25s ease, border-color 0.25s ease;
+  }
+  .mini-phone.selected {
+    border-color: var(--accent);
+    transform: translateY(-4px) scale(1.04);
+    box-shadow: 0 0 24px var(--accent-soft);
+  }
+  .mini-orb-preview {
+    position: absolute;
+    border-radius: 50%;
+    left: 50%;
+  }
+  .mini-aod {
+    width: 24px; height: 24px; top: 55%; transform: translate(-50%, -50%);
+  }
+  .mini-lock {
+    width: 44px; height: 44px; top: 52%; transform: translate(-50%, -50%);
+  }
+  .mini-home {
+    width: 112px; height: 112px; bottom: -48px; transform: translateX(-50%);
+  }
+  .mini-label {
+    position: relative;
+    z-index: 2;
+    font-size: 9.5px;
+    font-weight: 700;
+    color: rgba(255,255,255,0.9);
+    background: rgba(0,0,0,0.65);
+    padding: 2px 6px;
+    border-radius: 999px;
+  }
+
+  .picker-body {
+    padding: 18px 20px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .picker-title {
+    font-size: 16.5px;
+    font-weight: 800;
+  }
+  .picker-desc {
+    font-size: 12.5px;
+    color: var(--text-dim);
+    line-height: 1.55;
+  }
+
+  .target-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .target-option {
+    width: 100%;
+    border: 1px solid var(--border);
+    background: rgba(255,255,255,0.03);
+    border-radius: 14px;
+    padding: 12px 14px;
+    color: var(--text);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+  }
+  .target-option.active {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+  .radio-dot {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    border: 2px solid rgba(255,255,255,0.3);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .target-option.active .radio-dot {
+    border-color: var(--accent);
+  }
+  .target-option.active .radio-dot::after {
+    content: "";
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+
+  .picker-actions {
+    display: flex;
+    gap: 8px;
+  }
+
+  .live-exit-btn {
+    position: absolute;
+    top: calc(var(--safe-top) + 34px);
+    left: 50%;
+    transform: translateX(-50%) translateY(-16px);
+    z-index: 25;
+    padding: 7px 15px;
+    border-radius: 999px;
+    background: rgba(10,10,14,0.76);
+    border: 1px solid rgba(255,255,255,0.18);
+    backdrop-filter: blur(12px);
+    color: #fff;
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.35s ease, transform 0.35s ease;
+  }
+  .live-exit-btn.visible {
+    opacity: 0.9;
+    transform: translateX(-50%) translateY(0);
+    pointer-events: auto;
+  }
+
+  .toast {
+    position: absolute;
+    top: calc(var(--safe-top) + 56px);
+    left: 50%;
+    transform: translateX(-50%) translateY(-14px);
+    z-index: 40;
+    background: rgba(18, 18, 24, 0.95);
+    border: 1px solid var(--accent);
+    color: #fff;
+    padding: 10px 18px;
+    border-radius: 999px;
+    font-size: 12.5px;
+    font-weight: 600;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.65);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s ease, transform 0.25s ease;
+    white-space: nowrap;
+  }
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="solarCanvas" aria-label="سوبر والبيبر سولار"></canvas>
+  <div class="amoled-vignette" id="vignette"></div>
+
+  <div class="phone-overlay" id="phoneOverlay">
+    <div class="mock-status" id="mockStatus">
+      <span id="statusClock">09:41</span>
+      <div class="status-icons">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1" fill="currentColor"/></svg>
+        <div class="battery-pill"><div class="battery-fill"></div></div>
+      </div>
+    </div>
+
+    <div class="clock-wrap mode-aod" id="clockWrap">
+      <div class="clock-time" id="bigClock">09:41</div>
+      <div class="clock-date" id="bigDate">السبت، 26 ديسمبر</div>
+      <div class="aod-dot" id="aodBadge">AMOLED • 78%</div>
+    </div>
+
+    <div class="fp-hint" id="fpHint" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M2 12C2 6.5 6.5 2 12 2a10 10 0 0 1 8 4"/>
+        <path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2"/>
+        <path d="M8.65 22c.21-.66.45-1.32.57-2"/>
+        <path d="M9 6.8a6 6 0 0 1 9 5.2v2"/>
+        <path d="M14.12 14.12c-.12 2.45-.58 5.22-1.45 7.88"/>
+        <path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/>
+        <path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/>
+        <path d="M21 12c0 3.09-.31 5.66-.79 8"/>
+      </svg>
+    </div>
+
+    <div class="mock-dock" id="mockDock" aria-hidden="true">
+      <div class="dock-icon"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg></div>
+      <div class="dock-icon"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></div>
+      <div class="dock-icon"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></div>
+      <div class="dock-icon"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></div>
+    </div>
+  </div>
+
+  <div class="tap-hint visible" id="tapHint">اضغط لتجربة انتقال الأموليد ← القفل ← الأفق</div>
+
+  <header class="studio-header" id="studioHeader">
+    <div class="brand-pill">
+      <span class="brand-dot"></span>
+      <span class="brand-name">سوبر والبيبر سولار</span>
+      <span class="brand-tag">PRO</span>
+    </div>
+    <div class="header-actions">
+      <button class="icon-btn" id="autoCycleBtn" title="تشغيل العرض التلقائي" aria-label="تشغيل العرض التلقائي">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+      </button>
+      <button class="icon-btn active" id="toggleClockBtn" title="إظهار / إخفاء الساعة" aria-label="إظهار أو إخفاء الساعة">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+      </button>
+      <button class="icon-btn" id="previewBtn" title="معاينة كاملة" aria-label="معاينة كاملة">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <button class="live-exit-btn" id="liveExitBtn">العودة للاستوديو</button>
+
+  <div class="bottom-bar" id="bottomBar">
+    <!-- Quick Celestial Body Switcher (Super Wallpapers) -->
+    <div class="planet-strip" id="planetStrip" role="tablist" aria-label="اختيار الكوكب"></div>
+
+    <div class="state-bar" role="tablist" aria-label="أوضاع الخلفية">
+      <button class="state-btn active" data-mode="aod" role="tab" aria-selected="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="M4.93 4.93l1.41 1.41"/><path d="M17.66 17.66l1.41 1.41"/></svg>
+        الأموليد
+      </button>
+      <button class="state-btn" data-mode="lock" role="tab" aria-selected="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        شاشة القفل
+      </button>
+      <button class="state-btn" data-mode="home" role="tab" aria-selected="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"/></svg>
+        الأفق
+      </button>
+    </div>
+
+    <div class="action-row">
+      <button class="btn-primary" id="openPickerBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87L18.18 21 12 17.77 5.82 21 7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+        فتح منتقي الخلفية المتحركة
+      </button>
+      <button class="btn-secondary" id="openDrawerBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+        تخصيص
+      </button>
+    </div>
+  </div>
+
+  <!-- Studio Drawer -->
+  <div class="drawer-backdrop" id="drawerBackdrop"></div>
+  <aside class="drawer" id="drawer" aria-label="إعدادات سوبر والبيبر سولار">
+    <div class="drawer-handle"></div>
+    <div class="drawer-head">
+      <div class="drawer-title">استوديو سوبر والبيبر سولار</div>
+      <button class="drawer-close" id="closeDrawerBtn" aria-label="إغلاق">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+
+    <div class="drawer-tabs" role="tablist">
+      <button class="tab-chip active" data-tab="theme">الكواكب والطيف</button>
+      <button class="tab-chip" data-tab="motion">الحركة والانتقال</button>
+      <button class="tab-chip" data-tab="scene">التفاصيل والأفق</button>
+      <button class="tab-chip" data-tab="display">الساعة والأداء</button>
+      <button class="tab-chip" data-tab="tools">أدوات الحفظ</button>
+    </div>
+
+    <div class="drawer-body">
+      <div class="tab-panel active" id="tab-theme">
+        <div class="theme-grid" id="themeGrid"></div>
+
+        <div class="control-row">
+          <div class="control-label"><span>شدة توهج الهالة / الغلاف الجوي</span><span class="control-val" id="val-corona">1.00×</span></div>
+          <input type="range" id="opt-corona" min="0.4" max="1.8" step="0.05" value="1.0">
+        </div>
+
+        <div class="control-row">
+          <div class="control-label"><span>سطوع السطح</span><span class="control-val" id="val-brightness">1.00×</span></div>
+          <input type="range" id="opt-brightness" min="0.65" max="1.4" step="0.05" value="1.0">
+        </div>
+
+        <div class="control-row">
+          <div class="control-label"><span>شدة الألسنة والانفجارات</span><span class="control-val" id="val-flares">0.85</span></div>
+          <input type="range" id="opt-flares" min="0" max="1.6" step="0.05" value="0.85">
+        </div>
+
+        <div class="toggle-row">
+          <div class="toggle-meta">
+            <div class="toggle-title">سواد أموليد نقي #000000</div>
+            <div class="toggle-desc">إطفاء كامل لبكسلات الخلفية لتوفير البطارية</div>
+          </div>
+          <label class="switch"><input type="checkbox" id="opt-pureAmoled" checked><span class="slider-toggle"></span></label>
+        </div>
+      </div>
+
+      <div class="tab-panel" id="tab-motion">
+        <div class="control-row">
+          <div class="control-label"><span>سرعة الدوران</span><span class="control-val" id="val-rotSpeed">1.00×</span></div>
+          <input type="range" id="opt-rotSpeed" min="0.1" max="3.0" step="0.1" value="1.0">
+        </div>
+
+        <div class="control-row">
+          <div class="control-label"><span>عمق الابتعاد قبل الدخول (الارتداد)</span><span class="control-val" id="val-recoil">0.20</span></div>
+          <input type="range" id="opt-recoil" min="0.06" max="0.34" step="0.02" value="0.20">
+        </div>
+
+        <div class="control-row">
+          <div class="control-label"><span>سرعة انتقال المشاهد</span><span class="control-val" id="val-transSpeed">1.00×</span></div>
+          <input type="range" id="opt-transSpeed" min="0.5" max="1.8" step="0.1" value="1.0">
+        </div>
+
+        <div class="toggle-row">
+          <div class="toggle-meta">
+            <div class="toggle-title">نبض الكوكب الهادئ</div>
+            <div class="toggle-desc">تنفس ضوئي ناعم أثناء وضع الأموليد</div>
+          </div>
+          <label class="switch"><input type="checkbox" id="opt-pulse" checked><span class="slider-toggle"></span></label>
+        </div>
+
+        <div class="toggle-row">
+          <div class="toggle-meta">
+            <div class="toggle-title">استجابة للمس (Parallax)</div>
+            <div class="toggle-desc">إمالة لطيفة عند تحريك الإصبع</div>
+          </div>
+          <label class="switch"><input type="checkbox" id="opt-parallax" checked><span class="slider-toggle"></span></label>
+        </div>
+      </div>
+
+      <div class="tab-panel" id="tab-scene">
+        <div class="control-row">
+          <div class="control-label"><span>حجم الكوكب في وضع الأموليد</span><span class="control-val" id="val-aodSize">19%</span></div>
+          <input type="range" id="opt-aodSize" min="11" max="28" step="1" value="19">
+        </div>
+
+        <div class="control-row">
+          <div class="control-label"><span>ارتفاع الأفق في الشاشة الرئيسية</span><span class="control-val" id="val-horizon">66%</span></div>
+          <input type="range" id="opt-horizon" min="54" max="80" step="1" value="66">
+        </div>
+
+        <div class="control-row">
+          <div class="control-label"><span>كثافة النجوم البعيدة</span><span class="control-val" id="val-stars">55</span></div>
+          <input type="range" id="opt-stars" min="0" max="140" step="5" value="55">
+        </div>
+
+        <div class="toggle-row">
+          <div class="toggle-meta">
+            <div class="toggle-title">جزيئات الغبار والشرر</div>
+            <div class="toggle-desc">ذرات دقيقة تتصاعد حول الحافة المضيئة</div>
+          </div>
+          <label class="switch"><input type="checkbox" id="opt-embers" checked><span class="slider-toggle"></span></label>
+        </div>
+
+        <div class="toggle-row">
+          <div class="toggle-meta">
+            <div class="toggle-title">أشعة الهالة الدائرية</div>
+            <div class="toggle-desc">خيوط إضاءة ناعمة (للشمس والكواكب المضيئة)</div>
+          </div>
+          <label class="switch"><input type="checkbox" id="opt-rays" checked><span class="slider-toggle"></span></label>
+        </div>
+      </div>
+
+      <div class="tab-panel" id="tab-display">
+        <div class="control-row">
+          <div class="control-label"><span>نمط الساعة</span></div>
+          <div class="seg-group" id="clockStyleSeg">
+            <button class="seg-btn active" data-style="thin">رفيعة</button>
+            <button class="seg-btn" data-style="bold">عريضة</button>
+            <button class="seg-btn" data-style="vertical">عمودية</button>
+          </div>
+        </div>
+
+        <div class="control-row">
+          <div class="control-label"><span>معدل الإطارات (الأداء والبطارية)</span></div>
+          <div class="seg-group" id="fpsSeg">
+            <button class="seg-btn" data-fps="30">30 FPS اقتصادي</button>
+            <button class="seg-btn active" data-fps="60">60 FPS فائق</button>
+          </div>
+        </div>
+
+        <div class="toggle-row">
+          <div class="toggle-meta">
+            <div class="toggle-title">أيقونات الشاشة الرئيسية</div>
+            <div class="toggle-desc">إظهار شريط التطبيقات أثناء المعاينة</div>
+          </div>
+          <label class="switch"><input type="checkbox" id="opt-showDock" checked><span class="slider-toggle"></span></label>
+        </div>
+
+        <div class="toggle-row">
+          <div class="toggle-meta">
+            <div class="toggle-title">أيقونة البصمة</div>
+            <div class="toggle-desc">إظهار حلقة البصمة في الأموليد والقفل</div>
+          </div>
+          <label class="switch"><input type="checkbox" id="opt-showFp" checked><span class="slider-toggle"></span></label>
+        </div>
+      </div>
+
+      <div class="tab-panel" id="tab-tools">
+        <div class="tools-grid">
+          <button class="tool-card-btn" id="savePresetBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+            حفظ الإعداد الحالي
+          </button>
+          <button class="tool-card-btn" id="snapshotBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+            حفظ لقطة PNG
+          </button>
+          <button class="tool-card-btn" id="copyConfigBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            نسخ كود الإعداد
+          </button>
+          <button class="tool-card-btn" id="resetBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+            إعادة الضبط
+          </button>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Live Wallpaper Picker Modal -->
+  <div class="picker-modal" id="pickerModal" role="dialog" aria-modal="true" aria-labelledby="pickerTitle">
+    <div class="picker-card">
+      <div class="picker-preview-wrap">
+        <div class="mini-phone" data-preview-stage="aod">
+          <div class="mini-orb-preview mini-aod" id="miniOrbAod"></div>
+          <span class="mini-label">أموليد</span>
+        </div>
+        <div class="mini-phone selected" data-preview-stage="lock">
+          <div class="mini-orb-preview mini-lock" id="miniOrbLock"></div>
+          <span class="mini-label">القفل</span>
+        </div>
+        <div class="mini-phone" data-preview-stage="home">
+          <div class="mini-orb-preview mini-home" id="miniOrbHome"></div>
+          <span class="mini-label">الأفق</span>
+        </div>
+      </div>
+      <div class="picker-body">
+        <div>
+          <div class="picker-title" id="pickerTitle">واجهة النظام — الخلفية المتحركة</div>
+          <div class="picker-desc">سيتم توجيهك مباشرة إلى واجهة اختيار الخلفية المتحركة المخفية في أندرويد (Live Wallpaper Chooser) لتأكيد التعيين من النظام نفسه.</div>
+        </div>
+
+        <div class="target-list" id="targetList">
+          <button class="target-option active" data-target="both">
+            <span>شاشة القفل والشاشة الرئيسية</span>
+            <span class="radio-dot"></span>
+          </button>
+          <button class="target-option" data-target="lock">
+            <span>شاشة القفل فقط</span>
+            <span class="radio-dot"></span>
+          </button>
+          <button class="target-option" data-target="home">
+            <span>الشاشة الرئيسية فقط</span>
+            <span class="radio-dot"></span>
+          </button>
+        </div>
+
+        <div class="picker-actions">
+          <button class="btn-primary" id="confirmApplyBtn">الانتقال إلى واجهة النظام</button>
+          <button class="btn-secondary" id="closePickerBtn">إلغاء</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status"></div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // Super Wallpaper Celestial Bodies + Solar Spectral Variants
+  const WORLDS = {
+    solar: {
+      name: 'الشمس',
+      short: 'الشمس',
+      sub: 'بلازما ذهبية متوهجة',
+      kind: 'star',
+      core: '#fffbe2',
+      inner: '#ffd15c',
+      mid: '#ff8a1f',
+      rim: '#ff4200',
+      deep: '#4d0a00',
+      corona1: 'rgba(255, 196, 84, 0.56)',
+      corona2: 'rgba(255, 94, 0, 0.24)',
+      corona3: 'rgba(130, 18, 0, 0.0)',
+      accent: '#ff9d2e',
+      accent2: '#ff4e00',
+      flare: 'rgba(255, 185, 90, 0.85)',
+      ember: '#ffd27a',
+      hasRays: true
+    },
+    mars: {
+      name: 'المريخ',
+      short: 'المريخ',
+      sub: 'أخاديد حمراء وغبار كوني',
+      kind: 'planet',
+      core: '#f09467',
+      inner: '#cf5d36',
+      mid: '#8f3018',
+      rim: '#421008',
+      deep: '#1a0502',
+      corona1: 'rgba(240, 118, 72, 0.36)',
+      corona2: 'rgba(165, 48, 22, 0.14)',
+      corona3: 'rgba(60, 10, 0, 0.0)',
+      accent: '#e06a43',
+      accent2: '#8a2b14',
+      flare: 'rgba(245, 145, 100, 0.52)',
+      ember: '#f0a684',
+      hasRays: false
+    },
+    moon: {
+      name: 'القمر',
+      short: 'القمر',
+      sub: 'فوهات فضية بتباين أموليد',
+      kind: 'moon',
+      core: '#eef2fa',
+      inner: '#c4cede',
+      mid: '#7d8899',
+      rim: '#313744',
+      deep: '#10131a',
+      corona1: 'rgba(198, 214, 240, 0.28)',
+      corona2: 'rgba(105, 125, 160, 0.10)',
+      corona3: 'rgba(20, 28, 44, 0.0)',
+      accent: '#c4d3eb',
+      accent2: '#6b7e9c',
+      flare: 'rgba(215, 226, 246, 0.42)',
+      ember: '#dce6f8',
+      hasRays: false
+    },
+    earth: {
+      name: 'الأرض',
+      short: 'الأرض',
+      sub: 'محيطات زرقاء وهالة جوية',
+      kind: 'earth',
+      core: '#94dcff',
+      inner: '#2480d8',
+      mid: '#0c3f8a',
+      rim: '#04173a',
+      deep: '#010818',
+      corona1: 'rgba(84, 194, 255, 0.46)',
+      corona2: 'rgba(20, 96, 220, 0.18)',
+      corona3: 'rgba(0, 24, 90, 0.0)',
+      accent: '#4ec4ff',
+      accent2: '#1562d6',
+      flare: 'rgba(130, 222, 255, 0.58)',
+      ember: '#b2e8ff',
+      hasRays: false
+    },
+    saturn: {
+      name: 'زحل',
+      short: 'زحل',
+      sub: 'عملاق ذهبي مع حلقات مضيئة',
+      kind: 'saturn',
+      core: '#fff0c9',
+      inner: '#d9b171',
+      mid: '#9f7640',
+      rim: '#4a3216',
+      deep: '#1a1106',
+      corona1: 'rgba(232, 194, 126, 0.34)',
+      corona2: 'rgba(148, 108, 52, 0.12)',
+      corona3: 'rgba(40, 24, 0, 0.0)',
+      accent: '#e3bb78',
+      accent2: '#9c7138',
+      flare: 'rgba(245, 214, 152, 0.50)',
+      ember: '#f0d8a8',
+      hasRays: false
+    },
+    crimson: {
+      name: 'العاصفة القرمزية',
+      short: 'قرمزية',
+      sub: 'شمس عملاقة حمراء',
+      kind: 'star',
+      core: '#ffe7dc',
+      inner: '#ff8f66',
+      mid: '#ff2f1a',
+      rim: '#b80018',
+      deep: '#33000a',
+      corona1: 'rgba(255, 86, 62, 0.54)',
+      corona2: 'rgba(200, 12, 32, 0.24)',
+      corona3: 'rgba(90, 0, 18, 0.0)',
+      accent: '#ff5240',
+      accent2: '#b80028',
+      flare: 'rgba(255, 110, 90, 0.85)',
+      ember: '#ff9680',
+      hasRays: true
+    }
+  };
+
+  const DEFAULT_CONFIG = {
+    theme: 'solar',
+    corona: 1.0,
+    brightness: 1.0,
+    flares: 0.85,
+    pureAmoled: true,
+    rotSpeed: 1.0,
+    recoil: 0.20,
+    transSpeed: 1.0,
+    pulse: true,
+    parallax: true,
+    aodSize: 19,
+    horizon: 66,
+    stars: 55,
+    embers: true,
+    rays: true,
+    clockStyle: 'thin',
+    fps: 60,
+    showClock: true,
+    showDock: true,
+    showFp: true,
+    target: 'both'
+  };
+
+  function loadConfig() {
+    try {
+      const saved = localStorage.getItem('super_wallpaper_solar_v2');
+      if (saved) return Object.assign({}, DEFAULT_CONFIG, JSON.parse(saved));
+    } catch (e) {}
+    return Object.assign({}, DEFAULT_CONFIG);
+  }
+  function persistConfig() {
+    try {
+      localStorage.setItem('super_wallpaper_solar_v2', JSON.stringify(cfg));
+    } catch (e) {}
+  }
+
+  let cfg = loadConfig();
+  let currentMode = 'aod'; // 'aod' | 'lock' | 'home'
+  let autoCycleTimer = null;
+  let pureFullscreen = false;
+
+  const canvas = document.getElementById('solarCanvas');
+  const ctx = canvas.getContext('2d');
+  const vignette = document.getElementById('vignette');
+  const phoneOverlay = document.getElementById('phoneOverlay');
+  const mockStatus = document.getElementById('mockStatus');
+  const clockWrap = document.getElementById('clockWrap');
+  const bigClock = document.getElementById('bigClock');
+  const bigDate = document.getElementById('bigDate');
+  const statusClock = document.getElementById('statusClock');
+  const aodBadge = document.getElementById('aodBadge');
+  const fpHint = document.getElementById('fpHint');
+  const mockDock = document.getElementById('mockDock');
+  const tapHint = document.getElementById('tapHint');
+  const studioHeader = document.getElementById('studioHeader');
+  const bottomBar = document.getElementById('bottomBar');
+  const liveExitBtn = document.getElementById('liveExitBtn');
+  const drawer = document.getElementById('drawer');
+  const drawerBackdrop = document.getElementById('drawerBackdrop');
+  const pickerModal = document.getElementById('pickerModal');
+  const toastEl = document.getElementById('toast');
+
+  let toastTimeout = null;
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimeout);
+    toastTimeout = setTimeout(() => toastEl.classList.remove('show'), 2500);
+  }
+
+  // Sizing
+  let W = 0, H = 0, DPR = 1;
+  function resize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = Math.round(W * DPR);
+    canvas.height = Math.round(H * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    generateStars();
+    if (!transition) {
+      pose = getModePose(currentMode);
+    }
+  }
+  window.addEventListener('resize', resize);
+
+  // Offscreen procedural planet/sun texture
+  const TEX_SIZE = 320;
+  const texCanvas = document.createElement('canvas');
+  texCanvas.width = TEX_SIZE;
+  texCanvas.height = TEX_SIZE;
+  const texCtx = texCanvas.getContext('2d');
+
+  function mulberry32(a) {
+    return function() {
+      let t = a += 0x6D2B79F5;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function buildWorldTexture(key) {
+    const t = WORLDS[key] || WORLDS.solar;
+    const rand = mulberry32(key.split('').reduce((s, c) => s + c.charCodeAt(0) * 131, 4207));
+    texCtx.clearRect(0, 0, TEX_SIZE, TEX_SIZE);
+
+    if (t.kind === 'star') {
+      texCtx.fillStyle = t.rim;
+      texCtx.fillRect(0, 0, TEX_SIZE, TEX_SIZE);
+      for (let i = 0; i < 65; i++) {
+        const x = rand() * TEX_SIZE, y = rand() * TEX_SIZE, r = 18 + rand() * 44;
+        const g = texCtx.createRadialGradient(x, y, 0, x, y, r);
+        const bright = rand() > 0.35;
+        g.addColorStop(0, bright ? t.inner : t.deep);
+        g.addColorStop(0.55, bright ? t.mid : t.rim);
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        texCtx.globalAlpha = bright ? 0.34 : 0.25;
+        texCtx.fillStyle = g;
+        for (let ox = -1; ox <= 1; ox++) {
+          for (let oy = -1; oy <= 1; oy++) {
+            texCtx.beginPath();
+            texCtx.arc(x + ox * TEX_SIZE, y + oy * TEX_SIZE, r, 0, Math.PI * 2);
+            texCtx.fill();
+          }
+        }
+      }
+      for (let i = 0; i < 180; i++) {
+        const x = rand() * TEX_SIZE, y = rand() * TEX_SIZE, r = 4 + rand() * 14;
+        const g = texCtx.createRadialGradient(x, y, 0, x, y, r);
+        g.addColorStop(0, rand() > 0.25 ? t.core : t.deep);
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        texCtx.globalAlpha = rand() > 0.25 ? 0.26 : 0.18;
+        texCtx.fillStyle = g;
+        texCtx.beginPath();
+        texCtx.arc(x, y, r, 0, Math.PI * 2);
+        texCtx.fill();
+      }
+    } else if (t.kind === 'moon') {
+      texCtx.fillStyle = t.mid;
+      texCtx.fillRect(0, 0, TEX_SIZE, TEX_SIZE);
+      // Dark maria patches
+      for (let i = 0; i < 24; i++) {
+        const x = rand() * TEX_SIZE, y = rand() * TEX_SIZE, r = 24 + rand() * 52;
+        const g = texCtx.createRadialGradient(x, y, 0, x, y, r);
+        g.addColorStop(0, 'rgba(34,40,52,0.52)');
+        g.addColorStop(1, 'rgba(34,40,52,0)');
+        texCtx.fillStyle = g;
+        texCtx.beginPath();
+        texCtx.arc(x, y, r, 0, Math.PI * 2);
+        texCtx.fill();
+      }
+      // Crisp craters
+      for (let i = 0; i < 95; i++) {
+        const x = rand() * TEX_SIZE, y = rand() * TEX_SIZE, r = 3 + rand() * 16;
+        texCtx.fillStyle = 'rgba(20,24,34,0.34)';
+        texCtx.beginPath();
+        texCtx.arc(x, y, r, 0, Math.PI * 2);
+        texCtx.fill();
+        texCtx.strokeStyle = 'rgba(240,245,255,0.28)';
+        texCtx.lineWidth = 1.2;
+        texCtx.beginPath();
+        texCtx.arc(x - r * 0.1, y - r * 0.1, r * 0.96, Math.PI * 0.9, Math.PI * 1.9);
+        texCtx.stroke();
+      }
+    } else if (t.kind === 'earth') {
+      texCtx.fillStyle = t.mid;
+      texCtx.fillRect(0, 0, TEX_SIZE, TEX_SIZE);
+      // Continents
+      for (let i = 0; i < 26; i++) {
+        const x = rand() * TEX_SIZE, y = rand() * TEX_SIZE, rx = 20 + rand() * 44, ry = 14 + rand() * 28;
+        texCtx.fillStyle = rand() > 0.3 ? 'rgba(38, 128, 78, 0.56)' : 'rgba(138, 120, 74, 0.36)';
+        texCtx.beginPath();
+        texCtx.ellipse(x, y, rx, ry, rand() * Math.PI, 0, Math.PI * 2);
+        texCtx.fill();
+      }
+      // Swirling white clouds
+      for (let i = 0; i < 70; i++) {
+        const x = rand() * TEX_SIZE, y = rand() * TEX_SIZE, rx = 18 + rand() * 58, ry = 5 + rand() * 14;
+        const g = texCtx.createRadialGradient(x, y, 0, x, y, rx);
+        g.addColorStop(0, 'rgba(255,255,255,0.44)');
+        g.addColorStop(1, 'rgba(255,255,255,0)');
+        texCtx.fillStyle = g;
+        texCtx.beginPath();
+        texCtx.ellipse(x, y, rx, ry, -0.15 + rand() * 0.3, 0, Math.PI * 2);
+        texCtx.fill();
+      }
+    } else if (t.kind === 'saturn') {
+      // Smooth atmospheric horizontal bands
+      const bandColors = ['#f5dfb3', '#cfa467', '#9e723d', '#e4c188', '#7d562c', '#ebd09a', '#b38248'];
+      let y = 0;
+      while (y < TEX_SIZE) {
+        const h = 10 + rand() * 24;
+        texCtx.fillStyle = bandColors[Math.floor(rand() * bandColors.length)];
+        texCtx.globalAlpha = 0.85;
+        texCtx.fillRect(0, y, TEX_SIZE, h + 1);
+        y += h;
+      }
+      texCtx.globalAlpha = 0.16;
+      for (let i = 0; i < 40; i++) {
+        texCtx.fillStyle = rand() > 0.5 ? '#fff6e0' : '#4a2f12';
+        texCtx.beginPath();
+        texCtx.ellipse(rand() * TEX_SIZE, rand() * TEX_SIZE, 28 + rand() * 44, 4 + rand() * 8, 0, 0, Math.PI * 2);
+        texCtx.fill();
+      }
+    } else {
+      // Mars dusty canyons & craters
+      texCtx.fillStyle = t.mid;
+      texCtx.fillRect(0, 0, TEX_SIZE, TEX_SIZE);
+      for (let i = 0; i < 42; i++) {
+        const x = rand() * TEX_SIZE, y = rand() * TEX_SIZE, rx = 16 + rand() * 46, ry = 10 + rand() * 24;
+        const g = texCtx.createRadialGradient(x, y, 0, x, y, rx);
+        g.addColorStop(0, rand() > 0.45 ? t.core : t.deep);
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        texCtx.globalAlpha = 0.34;
+        texCtx.fillStyle = g;
+        texCtx.beginPath();
+        texCtx.ellipse(x, y, rx, ry, rand() * Math.PI, 0, Math.PI * 2);
+        texCtx.fill();
+      }
+      // Subtle dust streaks
+      texCtx.globalAlpha = 0.22;
+      for (let i = 0; i < 28; i++) {
+        texCtx.fillStyle = '#5a190a';
+        texCtx.beginPath();
+        texCtx.ellipse(rand() * TEX_SIZE, rand() * TEX_SIZE, 36 + rand() * 54, 3 + rand() * 7, -0.2 + rand() * 0.4, 0, Math.PI * 2);
+        texCtx.fill();
+      }
+    }
+    texCtx.globalAlpha = 1;
+  }
+
+  // Stars & embers
+  let stars = [];
+  function generateStars() {
+    stars = [];
+    const rand = mulberry32(1293);
+    for (let i = 0; i < 160; i++) {
+      stars.push({
+        x: rand() * W,
+        y: rand() * H,
+        r: 0.5 + rand() * 1.3,
+        a: 0.25 + rand() * 0.75,
+        tw: rand() * Math.PI * 2,
+        sp: 0.6 + rand() * 1.8
+      });
+    }
+  }
+
+  const embers = [];
+  for (let i = 0; i < 42; i++) {
+    embers.push({
+      angle: Math.random() * Math.PI * 2,
+      dist: 1.0 + Math.random() * 0.45,
+      speed: 0.002 + Math.random() * 0.0038,
+      size: 1 + Math.random() * 2.1,
+      alpha: 0.22 + Math.random() * 0.62,
+      phase: Math.random() * Math.PI * 2
+    });
+  }
+
+  // Exact geometric pose for each mode
+  function getModePose(mode) {
+    const minDim = Math.min(W, H);
+    if (mode === 'aod') {
+      return {
+        x: W * 0.5,
+        y: H * 0.53,
+        r: minDim * (cfg.aodSize / 100),
+        corona: 1.05,
+        glow: 0.86,
+        flare: 0.72,
+        horizonMix: 0,
+        ringTilt: 1
+      };
+    }
+    if (mode === 'lock') {
+      return {
+        x: W * 0.5,
+        y: H * 0.50,
+        r: minDim * 0.34,
+        corona: 1.24,
+        glow: 1.12,
+        flare: 1.08,
+        horizonMix: 0,
+        ringTilt: 1
+      };
+    }
+    // Home: top pure black, bottom curved celestial horizon
+    const bigR = Math.max(W, H) * 0.98;
+    const limbY = H * (cfg.horizon / 100);
+    return {
+      x: W * 0.5,
+      y: limbY + bigR,
+      r: bigR,
+      corona: 1.35,
+      glow: 1.20,
+      flare: 1.18,
+      horizonMix: 1,
+      ringTilt: 0.15
+    };
+  }
+
+  let pose = { x: 0, y: 0, r: 80, corona: 1, glow: 0.85, flare: 0.75, horizonMix: 0, ringTilt: 1 };
+  let transition = null;
+  let warpFlash = 0;
+
+  // Smooth easing functions
+  function easeInOutSine(t) { return -(Math.cos(Math.PI * t) - 1) / 2; }
+  function easeOutCubic(t) { return 1 - Math.pow(1 - t, 3); }
+  function easeInOutQuint(t) {
+    return t < 0.5 ? 16 * t * t * t * t * t : 1 - Math.pow(-2 * t + 2, 5) / 2;
+  }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function logLerp(a, b, t) {
+    const la = Math.log(Math.max(1, a));
+    const lb = Math.log(Math.max(1, b));
+    return Math.exp(lerp(la, lb, t));
+  }
+  function lerpAngle(a, b, t) {
+    let d = ((b - a + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+    return a + d * t;
+  }
+
+  /**
+   * SINGLE CONTINUOUS 3D-CAMERA TRANSITION (fixes the crooked/janky Lock -> Home animation!)
+   * Interpolates radius logarithmically (real camera zoom feel) AND glides top-limb edge smoothly
+   * without any frame-gap stutter between recoil and dive-in.
+   */
+  function transitionTo(nextMode, withChoreography = true) {
+    const prevMode = currentMode;
+    currentMode = nextMode;
+    updateModeUI();
+
+    const start = Object.assign({}, pose);
+    const target = getModePose(nextMode);
+    const speedDiv = Math.max(0.5, cfg.transSpeed);
+
+    if (!withChoreography || prevMode === nextMode) {
+      transition = {
+        elapsed: 0,
+        dur: 620 / speedDiv,
+        type: 'direct',
+        from: start,
+        to: target
+      };
+      return;
+    }
+
+    if ((prevMode === 'lock' || prevMode === 'aod') && nextMode === 'home') {
+      const recoilScale = 1 - Math.min(0.34, Math.max(0.06, cfg.recoil));
+      const mid = {
+        x: W * 0.5,
+        y: start.y - Math.min(26, H * 0.025),
+        r: Math.max(24, start.r * recoilScale),
+        corona: start.corona * 0.90,
+        glow: start.glow * 0.84,
+        flare: start.flare * 0.72,
+        horizonMix: 0,
+        ringTilt: 1
+      };
+      transition = {
+        elapsed: 0,
+        dur: 1480 / speedDiv,
+        split: 0.30, // First 30% = smooth pull-back recoil; next 70% = continuous dive to horizon
+        type: 'recoil_dive',
+        from: start,
+        mid: mid,
+        to: target
+      };
+      return;
+    }
+
+    // AOD <-> Lock or Home -> AOD/Lock: silky logarithmic camera glide
+    transition = {
+      elapsed: 0,
+      dur: (nextMode === 'lock' ? 880 : 1020) / speedDiv,
+      type: 'direct',
+      from: start,
+      to: target
+    };
+  }
+
+  function advanceTransition(dt) {
+    if (!transition) return;
+    transition.elapsed += dt;
+    const u = Math.min(1, transition.elapsed / Math.max(1, transition.dur));
+
+    if (transition.type === 'direct') {
+      const e = easeInOutQuint(u);
+      const fromLimb = transition.from.y - transition.from.r;
+      const toLimb = transition.to.y - transition.to.r;
+      pose.r = logLerp(transition.from.r, transition.to.r, e);
+      pose.x = lerp(transition.from.x, transition.to.x, e);
+      // Smoothly glide top limb edge so the body never shoots upward awkwardly
+      const curLimb = lerp(fromLimb, toLimb, e);
+      pose.y = curLimb + pose.r;
+      pose.corona = lerp(transition.from.corona, transition.to.corona, e);
+      pose.glow = lerp(transition.from.glow, transition.to.glow, e);
+      pose.flare = lerp(transition.from.flare, transition.to.flare, e);
+      pose.horizonMix = lerp(transition.from.horizonMix, transition.to.horizonMix, e);
+      pose.ringTilt = lerp(transition.from.ringTilt, transition.to.ringTilt, e);
+    } else {
+      // Continuous 2-stage spline: Recoil -> Dive to Horizon (ZERO stutter at split point)
+      const s = transition.split;
+      if (u < s) {
+        const p = easeOutCubic(u / s);
+        pose.r = logLerp(transition.from.r, transition.mid.r, p);
+        pose.x = lerp(transition.from.x, transition.mid.x, p);
+        pose.y = lerp(transition.from.y, transition.mid.y, p);
+        pose.corona = lerp(transition.from.corona, transition.mid.corona, p);
+        pose.glow = lerp(transition.from.glow, transition.mid.glow, p);
+        pose.flare = lerp(transition.from.flare, transition.mid.flare, p);
+        pose.horizonMix = 0;
+        pose.ringTilt = 1;
+        warpFlash = Math.sin(p * Math.PI) * 0.22;
+      } else {
+        const p = easeInOutQuint((u - s) / (1 - s));
+        const midLimb = transition.mid.y - transition.mid.r;
+        const toLimb = transition.to.y - transition.to.r;
+        pose.r = logLerp(transition.mid.r, transition.to.r, p);
+        pose.x = lerp(transition.mid.x, transition.to.x, p);
+        // Glide the upper edge directly to the target horizon height cleanly!
+        pose.y = lerp(midLimb, toLimb, p) + pose.r;
+        pose.corona = lerp(transition.mid.corona, transition.to.corona, p);
+        pose.glow = lerp(transition.mid.glow, transition.to.glow, p);
+        pose.flare = lerp(transition.mid.flare, transition.to.flare, p);
+        pose.horizonMix = p;
+        pose.ringTilt = lerp(transition.mid.ringTilt, transition.to.ringTilt, p);
+        warpFlash = Math.max(0, (1 - p) * 0.16);
+      }
+    }
+
+    if (u >= 1) {
+      pose = Object.assign({}, transition.to);
+      transition = null;
+      warpFlash = 0;
+    }
+  }
+
+  // Parallax
+  let ptrX = 0, ptrY = 0, smoothPtrX = 0, smoothPtrY = 0;
+  window.addEventListener('pointermove', (e) => {
+    if (!cfg.parallax) return;
+    ptrX = (e.clientX / Math.max(1, W) - 0.5) * 2;
+    ptrY = (e.clientY / Math.max(1, H) - 0.5) * 2;
+  }, { passive: true });
+
+  // Tap advances: AOD -> Lock -> (Recoil + Horizon) -> AOD
+  canvas.addEventListener('click', () => {
+    if (drawer.classList.contains('open') || pickerModal.classList.contains('open')) return;
+    if (currentMode === 'aod') transitionTo('lock', true);
+    else if (currentMode === 'lock') transitionTo('home', true);
+    else transitionTo('aod', true);
+    tapHint.classList.remove('visible');
+  });
+
+  function applyWorld(key) {
+    const t = WORLDS[key] || WORLDS.solar;
+    document.documentElement.style.setProperty('--accent', t.accent);
+    document.documentElement.style.setProperty('--accent-2', t.accent2);
+    document.documentElement.style.setProperty('--accent-soft', t.corona2.replace(/0\.\d+\)/, '0.18)'));
+    buildWorldTexture(key);
+
+    // Sync mini phone previews
+    const grad = `radial-gradient(circle, ${t.core} 0%, ${t.inner} 44%, ${t.rim} 82%, transparent 100%)`;
+    ['miniOrbAod', 'miniOrbLock', 'miniOrbHome'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.style.background = grad;
+        el.style.boxShadow = `0 0 18px ${t.accent}`;
+      }
+    });
+
+    document.querySelectorAll('.theme-card').forEach(el => {
+      el.classList.toggle('active', el.dataset.theme === key);
+    });
+    document.querySelectorAll('.planet-pill').forEach(el => {
+      el.classList.toggle('active', el.dataset.theme === key);
+    });
+  }
+
+  function updateModeUI() {
+    document.querySelectorAll('.state-btn').forEach(btn => {
+      const act = btn.dataset.mode === currentMode;
+      btn.classList.toggle('active', act);
+      btn.setAttribute('aria-selected', act ? 'true' : 'false');
+    });
+    clockWrap.classList.remove('mode-aod', 'mode-lock', 'mode-home');
+    clockWrap.classList.add('mode-' + currentMode);
+    aodBadge.style.display = currentMode === 'aod' ? 'inline-flex' : 'none';
+    fpHint.classList.toggle('visible', cfg.showClock && cfg.showFp && (currentMode === 'aod' || currentMode === 'lock'));
+    mockDock.classList.toggle('visible', cfg.showClock && cfg.showDock && currentMode === 'home');
+
+    document.querySelectorAll('.mini-phone').forEach(el => {
+      el.classList.toggle('selected', el.dataset.previewStage === currentMode);
+    });
+  }
+
+  function updateOverlayVisibility() {
+    phoneOverlay.classList.toggle('hidden', !cfg.showClock);
+    mockStatus.classList.toggle('visible', pureFullscreen && cfg.showClock);
+    document.getElementById('toggleClockBtn').classList.toggle('active', cfg.showClock);
+    clockWrap.classList.toggle('style-bold', cfg.clockStyle === 'bold');
+    clockWrap.classList.toggle('style-vertical', cfg.clockStyle === 'vertical');
+    vignette.style.opacity = cfg.pureAmoled ? '0.92' : '0.35';
+    updateModeUI();
+  }
+
+  function updateClockText() {
+    const now = new Date();
+    const hh = String(now.getHours()).padStart(2, '0');
+    const mm = String(now.getMinutes()).padStart(2, '0');
+    statusClock.textContent = `${hh}:${mm}`;
+    bigClock.textContent = cfg.clockStyle === 'vertical' ? `${hh}\n${mm}` : `${hh}:${mm}`;
+    try {
+      bigDate.textContent = new Intl.DateTimeFormat('ar-MA', { weekday: 'long', day: 'numeric', month: 'long' }).format(now);
+    } catch (e) {
+      bigDate.textContent = 'السبت، 26 ديسمبر';
+    }
+  }
+  updateClockText();
+  setInterval(updateClockText, 15000);
+
+  // Main render loop
+  let lastTime = performance.now();
+  let lastFrame = 0;
+  let simTime = 0;
+
+  function drawSaturnRings(cx, cy, R, frontHalf, t) {
+    const tilt = 0.28 * pose.ringTilt + 0.08 * (1 - pose.ringTilt);
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(-0.26 * pose.ringTilt);
+    ctx.scale(1, Math.max(0.14, tilt));
+
+    // Clip to front or back half of the ring plane
+    ctx.beginPath();
+    if (frontHalf) {
+      ctx.rect(-R * 2.6, 0, R * 5.2, R * 2.6);
+    } else {
+      ctx.rect(-R * 2.6, -R * 2.6, R * 5.2, R * 2.6);
+    }
+    ctx.clip();
+
+    const rings = [
+      { r: R * 1.48, w: R * 0.24, a: 0.42 },
+      { r: R * 1.72, w: R * 0.16, a: 0.26 },
+      { r: R * 1.92, w: R * 0.09, a: 0.18 }
+    ];
+    rings.forEach(rg => {
+      ctx.strokeStyle = t.core;
+      ctx.lineWidth = rg.w;
+      ctx.globalAlpha = rg.a * Math.min(1.15, cfg.brightness);
+      ctx.beginPath();
+      ctx.arc(0, 0, rg.r, 0, Math.PI * 2);
+      ctx.stroke();
+    });
+
+    ctx.restore();
+  }
+
+  function drawWorld(now) {
+    requestAnimationFrame(drawWorld);
+    if (document.hidden) return;
+    const minFrameGap = cfg.fps === 30 ? 31 : 0;
+    if (now - lastFrame < minFrameGap) return;
+    const dt = Math.min(50, now - lastTime);
+    lastTime = now;
+    lastFrame = now;
+    simTime += (dt / 1000) * cfg.rotSpeed;
+
+    advanceTransition(dt);
+
+    // Smooth parallax
+    smoothPtrX = lerp(smoothPtrX, cfg.parallax ? ptrX : 0, 0.06);
+    smoothPtrY = lerp(smoothPtrY, cfg.parallax ? ptrY : 0, 0.06);
+
+    const pulseAmt = cfg.pulse ? Math.sin(now * 0.0014) * 0.018 * (1 - pose.horizonMix * 0.7) : 0;
+    const cx = pose.x + smoothPtrX * (14 * (1 - pose.horizonMix * 0.55));
+    const cy = pose.y + smoothPtrY * (14 * (1 - pose.horizonMix * 0.55));
+    const R = Math.max(14, pose.r * (1 + pulseAmt));
+    const t = WORLDS[cfg.theme] || WORLDS.solar;
+
+    // 1. Background
+    if (cfg.pureAmoled) {
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(0, 0, W, H);
+    } else {
+      const bg = ctx.createRadialGradient(cx, cy, R * 0.4, cx, cy, Math.max(W, H) * 1.1);
+      bg.addColorStop(0, t.deep);
+      bg.addColorStop(0.55, '#040407');
+      bg.addColorStop(1, '#000000');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    // 2. Stars
+    if (cfg.stars > 0) {
+      const count = Math.min(stars.length, cfg.stars);
+      for (let i = 0; i < count; i++) {
+        const s = stars[i];
+        const d = Math.hypot(s.x - cx, s.y - cy);
+        if (d < R * 1.08) continue;
+        const twinkle = 0.55 + 0.45 * Math.sin(now * 0.0012 * s.sp + s.tw);
+        ctx.fillStyle = `rgba(255,255,255,${(s.a * twinkle * 0.62).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // 3. Outer corona / atmospheric glow
+    const coronaOuter = R * (1 + 1.02 * cfg.corona * pose.corona);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const cg = ctx.createRadialGradient(cx, cy, R * 0.86, cx, cy, coronaOuter);
+    cg.addColorStop(0, t.corona1);
+    cg.addColorStop(0.28, t.corona2);
+    cg.addColorStop(1, t.corona3);
+    ctx.globalAlpha = Math.min(1, (pose.glow + warpFlash) * cfg.brightness);
+    ctx.fillStyle = cg;
+    ctx.beginPath();
+    ctx.arc(cx, cy, coronaOuter, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 4. Radial rays (for stars)
+    if (cfg.rays && t.hasRays) {
+      const rayCount = 18;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(simTime * 0.04);
+      for (let i = 0; i < rayCount; i++) {
+        const len = R * (1.28 + 0.22 * Math.sin(simTime * 0.8 + i * 2.1));
+        ctx.rotate((Math.PI * 2) / rayCount);
+        const rg = ctx.createLinearGradient(0, R * 0.96, 0, len);
+        rg.addColorStop(0, t.corona1);
+        rg.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.globalAlpha = 0.068 * cfg.corona * (0.65 + 0.35 * Math.sin(i * 1.7 + simTime));
+        ctx.fillStyle = rg;
+        ctx.beginPath();
+        ctx.moveTo(-R * 0.065, R * 0.95);
+        ctx.lineTo(R * 0.065, R * 0.95);
+        ctx.lineTo(R * 0.016, len);
+        ctx.lineTo(-R * 0.016, len);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // 5. Smoothly interpolated solar flares / atmospheric plumes (NO snapping at horizonMix threshold!)
+    if (cfg.flares > 0.05 && t.kind === 'star') {
+      const flareCount = 8;
+      for (let i = 0; i < flareCount; i++) {
+        const radialAng = (i / flareCount) * Math.PI * 2 + simTime * 0.07;
+        const horizonAng = -Math.PI * 0.5 + (i - (flareCount - 1) / 2) * 0.13 + Math.sin(simTime * 0.3 + i) * 0.025;
+        const ang = lerpAngle(radialAng, horizonAng, pose.horizonMix);
+        const fx = cx + Math.cos(ang) * R * 0.99;
+        const fy = cy + Math.sin(ang) * R * 0.99;
+        const puffR = R * (0.062 + 0.03 * Math.sin(simTime * 1.3 + i * 2.2)) * Math.min(1.25, cfg.flares * pose.flare);
+        const fg = ctx.createRadialGradient(fx, fy, 0, fx, fy, puffR);
+        fg.addColorStop(0, t.flare);
+        fg.addColorStop(0.5, t.corona2);
+        fg.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.globalAlpha = Math.min(0.85, 0.40 * cfg.flares * pose.flare);
+        ctx.fillStyle = fg;
+        ctx.beginPath();
+        ctx.arc(fx, fy, puffR, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+
+    // Saturn back rings
+    if (t.kind === 'saturn') {
+      drawSaturnRings(cx, cy, R, false, t);
+    }
+
+    // 6. Main celestial body sphere with continuous locked texture scale
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, R, 0, Math.PI * 2);
+    ctx.clip();
+
+    const baseG = ctx.createRadialGradient(cx - R * 0.12, cy - R * 0.22, R * 0.05, cx, cy, R);
+    baseG.addColorStop(0, t.core);
+    baseG.addColorStop(0.45, t.inner);
+    baseG.addColorStop(0.84, t.mid);
+    baseG.addColorStop(1, t.rim);
+    ctx.fillStyle = baseG;
+    ctx.fillRect(cx - R, cy - R, R * 2, R * 2);
+
+    // Locked normalized texture scaling (no jump at R*2 === TEX_SIZE!)
+    ctx.save();
+    ctx.translate(cx, cy);
+    const drawScale = (R * 2.35) / TEX_SIZE;
+    const shiftX = ((simTime * 18) % TEX_SIZE) - TEX_SIZE * 0.5;
+    const shiftY = ((simTime * (t.kind === 'star' ? 8 : 0)) % TEX_SIZE) - TEX_SIZE * 0.5;
+
+    ctx.scale(drawScale, drawScale);
+    ctx.globalAlpha = t.kind === 'star' ? 0.58 : 0.78;
+    ctx.globalCompositeOperation = t.kind === 'star' ? 'overlay' : 'source-over';
+    for (let ox = -1; ox <= 1; ox++) {
+      for (let oy = -1; oy <= 1; oy++) {
+        ctx.drawImage(texCanvas, shiftX + ox * TEX_SIZE - TEX_SIZE * 0.5, shiftY + oy * TEX_SIZE - TEX_SIZE * 0.5);
+      }
+    }
+
+    if (t.kind === 'star') {
+      ctx.globalAlpha = 0.34 * cfg.brightness;
+      ctx.globalCompositeOperation = 'screen';
+      const shiftB = ((-simTime * 22) % TEX_SIZE);
+      for (let ox = -1; ox <= 1; ox++) {
+        ctx.drawImage(texCanvas, shiftB + ox * TEX_SIZE - TEX_SIZE * 0.5, -TEX_SIZE * 0.5);
+      }
+    }
+    ctx.restore();
+
+    // Subtle spherical terminator shading for planets (gives realistic 3D volume)
+    if (t.kind !== 'star') {
+      const shadeG = ctx.createRadialGradient(cx, cy - R * 0.36, R * 0.16, cx, cy + R * 0.25, R * 1.15);
+      shadeG.addColorStop(0, 'rgba(255,255,255,0.14)');
+      shadeG.addColorStop(0.55, 'rgba(0,0,0,0.12)');
+      shadeG.addColorStop(1, 'rgba(0,0,0,0.68)');
+      ctx.fillStyle = shadeG;
+      ctx.fillRect(cx - R, cy - R, R * 2, R * 2);
+    }
+
+    // Limb highlight / atmospheric rim
+    const limbG = ctx.createRadialGradient(cx, cy, R * 0.74, cx, cy, R);
+    limbG.addColorStop(0, 'rgba(0,0,0,0)');
+    limbG.addColorStop(0.84, t.kind === 'star' ? 'rgba(255, 195, 110, 0.24)' : 'rgba(255,255,255,0.06)');
+    limbG.addColorStop(1, t.core);
+    ctx.fillStyle = limbG;
+    ctx.globalAlpha = t.kind === 'star' ? 0.92 : 0.45;
+    ctx.fillRect(cx - R, cy - R, R * 2, R * 2);
+
+    ctx.restore();
+
+    // Saturn front rings
+    if (t.kind === 'saturn') {
+      drawSaturnRings(cx, cy, R, true, t);
+    }
+
+    // 7. Crisp luminous rim edge
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = t.core;
+    ctx.lineWidth = Math.max(1.2, R * (t.kind === 'star' ? 0.0085 : 0.005));
+    ctx.globalAlpha = (t.kind === 'star' ? 0.65 : 0.42) * Math.min(1.2, cfg.brightness);
+    ctx.shadowColor = t.accent;
+    ctx.shadowBlur = Math.min(34, R * 0.14);
+    ctx.beginPath();
+    ctx.arc(cx, cy, R, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
+    // 8. Smoothly interpolated embers/cosmic dust
+    if (cfg.embers) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < embers.length; i++) {
+        const em = embers[i];
+        em.dist += em.speed * 0.12 * cfg.rotSpeed;
+        if (em.dist > 1.54) em.dist = 1.01;
+        const radialAng = em.angle + simTime * 0.06;
+        const horizonAng = -Math.PI * 0.5 + Math.sin(em.phase + simTime * 0.25) * 0.42;
+        const ang = lerpAngle(radialAng, horizonAng, pose.horizonMix);
+        const ex = cx + Math.cos(ang) * R * em.dist;
+        const ey = cy + Math.sin(ang) * R * em.dist;
+        if (ex < -10 || ex > W + 10 || ey < -10 || ey > H + 10) continue;
+        const fade = Math.max(0, 1 - (em.dist - 1.01) / 0.53);
+        ctx.fillStyle = t.ember;
+        ctx.globalAlpha = em.alpha * fade * 0.68;
+        ctx.beginPath();
+        ctx.arc(ex, ey, em.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+
+  // Populate quick planet switcher & drawer theme grid
+  const planetStrip = document.getElementById('planetStrip');
+  const themeGrid = document.getElementById('themeGrid');
+  Object.keys(WORLDS).forEach(key => {
+    const w = WORLDS[key];
+    const orbBg = `radial-gradient(circle, ${w.core} 0%, ${w.inner} 42%, ${w.rim} 82%)`;
+
+    const pill = document.createElement('button');
+    pill.className = 'planet-pill' + (cfg.theme === key ? ' active' : '');
+    pill.dataset.theme = key;
+    pill.innerHTML = `<span class="planet-mini-orb" style="background:${orbBg}; box-shadow:0 0 8px ${w.accent};"></span><span>${w.short}</span>`;
+    pill.addEventListener('click', () => {
+      cfg.theme = key;
+      applyWorld(key);
+      persistConfig();
+      showToast('تم اختيار: ' + w.name);
+    });
+    planetStrip.appendChild(pill);
+
+    const card = document.createElement('button');
+    card.className = 'theme-card' + (cfg.theme === key ? ' active' : '');
+    card.dataset.theme = key;
+    card.innerHTML = `
+      <span class="theme-orb" style="background:${orbBg}; box-shadow:0 0 12px ${w.accent};"></span>
+      <span>
+        <div class="theme-name">${w.name}</div>
+        <div class="theme-sub">${w.sub}</div>
+      </span>
+    `;
+    card.addEventListener('click', () => {
+      cfg.theme = key;
+      applyWorld(key);
+      persistConfig();
+      showToast('تم تفعيل: ' + w.name);
+    });
+    themeGrid.appendChild(card);
+  });
+
+  // Wire sliders
+  const sliders = [
+    ['corona', v => `${v.toFixed(2)}×`],
+    ['brightness', v => `${v.toFixed(2)}×`],
+    ['flares', v => v.toFixed(2)],
+    ['rotSpeed', v => `${v.toFixed(2)}×`],
+    ['recoil', v => v.toFixed(2)],
+    ['transSpeed', v => `${v.toFixed(2)}×`],
+    ['aodSize', v => `${Math.round(v)}%`],
+    ['horizon', v => `${Math.round(v)}%`],
+    ['stars', v => `${Math.round(v)}`]
+  ];
+  sliders.forEach(([id, fmt]) => {
+    const input = document.getElementById('opt-' + id);
+    const valEl = document.getElementById('val-' + id);
+    input.value = cfg[id];
+    valEl.textContent = fmt(Number(cfg[id]));
+    input.addEventListener('input', () => {
+      cfg[id] = Number(input.value);
+      valEl.textContent = fmt(cfg[id]);
+      if (!transition && (id === 'aodSize' || id === 'horizon')) {
+        pose = getModePose(currentMode);
+      }
+      persistConfig();
+    });
+  });
+
+  ['pureAmoled', 'pulse', 'parallax', 'embers', 'rays', 'showDock', 'showFp'].forEach(id => {
+    const el = document.getElementById('opt-' + id);
+    el.checked = Boolean(cfg[id]);
+    el.addEventListener('change', () => {
+      cfg[id] = el.checked;
+      updateOverlayVisibility();
+      persistConfig();
+    });
+  });
+
+  document.querySelectorAll('#clockStyleSeg .seg-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.style === cfg.clockStyle);
+    btn.addEventListener('click', () => {
+      cfg.clockStyle = btn.dataset.style;
+      document.querySelectorAll('#clockStyleSeg .seg-btn').forEach(b => b.classList.toggle('active', b === btn));
+      updateClockText();
+      updateOverlayVisibility();
+      persistConfig();
+    });
+  });
+
+  document.querySelectorAll('#fpsSeg .seg-btn').forEach(btn => {
+    btn.classList.toggle('active', Number(btn.dataset.fps) === cfg.fps);
+    btn.addEventListener('click', () => {
+      cfg.fps = Number(btn.dataset.fps);
+      document.querySelectorAll('#fpsSeg .seg-btn').forEach(b => b.classList.toggle('active', b === btn));
+      persistConfig();
+      showToast(`معدل الإطارات: ${cfg.fps} FPS`);
+    });
+  });
+
+  document.querySelectorAll('.state-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      stopAutoCycle();
+      transitionTo(btn.dataset.mode, true);
+    });
+  });
+
+  const autoCycleBtn = document.getElementById('autoCycleBtn');
+  function stopAutoCycle() {
+    if (autoCycleTimer) {
+      clearInterval(autoCycleTimer);
+      autoCycleTimer = null;
+    }
+    autoCycleBtn.classList.remove('active');
+  }
+  autoCycleBtn.addEventListener('click', () => {
+    if (autoCycleTimer) {
+      stopAutoCycle();
+      showToast('تم إيقاف العرض التلقائي');
+      return;
+    }
+    autoCycleBtn.classList.add('active');
+    const order = ['aod', 'lock', 'home'];
+    let idx = order.indexOf(currentMode);
+    const step = () => {
+      idx = (idx + 1) % order.length;
+      transitionTo(order[idx], true);
+    };
+    step();
+    autoCycleTimer = setInterval(step, 3300);
+    showToast('تشغيل دورة: أموليد ← قفل ← أفق');
+  });
+
+  document.getElementById('toggleClockBtn').addEventListener('click', () => {
+    cfg.showClock = !cfg.showClock;
+    updateOverlayVisibility();
+    persistConfig();
+  });
+
+  function setPureFullscreen(on) {
+    pureFullscreen = on;
+    studioHeader.classList.toggle('hidden', on);
+    bottomBar.classList.toggle('hidden', on);
+    liveExitBtn.classList.toggle('visible', on);
+    mockStatus.classList.toggle('visible', on && cfg.showClock);
+    tapHint.classList.remove('visible');
+    if (on) {
+      closeDrawer();
+      closePicker();
+    }
+  }
+  document.getElementById('previewBtn').addEventListener('click', () => setPureFullscreen(true));
+  liveExitBtn.addEventListener('click', () => setPureFullscreen(false));
+
+  function openDrawer() { drawer.classList.add('open'); drawerBackdrop.classList.add('open'); }
+  function closeDrawer() { drawer.classList.remove('open'); drawerBackdrop.classList.remove('open'); }
+  document.getElementById('openDrawerBtn').addEventListener('click', openDrawer);
+  document.getElementById('closeDrawerBtn').addEventListener('click', closeDrawer);
+  drawerBackdrop.addEventListener('click', closeDrawer);
+
+  document.querySelectorAll('.tab-chip').forEach(chip => {
+    chip.addEventListener('click', () => {
+      const tab = chip.dataset.tab;
+      document.querySelectorAll('.tab-chip').forEach(c => c.classList.toggle('active', c === chip));
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + tab));
+    });
+  });
+
+  function openPicker() { closeDrawer(); pickerModal.classList.add('open'); }
+  function closePicker() { pickerModal.classList.remove('open'); }
+  document.getElementById('openPickerBtn').addEventListener('click', openPicker);
+  document.getElementById('closePickerBtn').addEventListener('click', closePicker);
+  pickerModal.addEventListener('click', (e) => { if (e.target === pickerModal) closePicker(); });
+
+  document.querySelectorAll('.mini-phone').forEach(el => {
+    el.addEventListener('click', () => transitionTo(el.dataset.previewStage, true));
+  });
+
+  document.querySelectorAll('.target-option').forEach(opt => {
+    opt.classList.toggle('active', opt.dataset.target === cfg.target);
+    opt.addEventListener('click', () => {
+      cfg.target = opt.dataset.target;
+      document.querySelectorAll('.target-option').forEach(o => o.classList.toggle('active', o === opt));
+      persistConfig();
+    });
+  });
+
+  function launchSystemLiveWallpaperPicker(payloadJson) {
+    // 1. Standard Android WebView JavaScript interfaces (for APK wrappers)
+    try {
+      if (window.AndroidWallpaper) {
+        if (typeof window.AndroidWallpaper.openSystemLiveWallpaperPicker === 'function') {
+          window.AndroidWallpaper.openSystemLiveWallpaperPicker(payloadJson);
+          return true;
+        }
+        if (typeof window.AndroidWallpaper.applyLiveWallpaper === 'function') {
+          window.AndroidWallpaper.applyLiveWallpaper(payloadJson);
+          return true;
+        }
+      }
+      if (window.Android && typeof window.Android.openLiveWallpaperPicker === 'function') {
+        window.Android.openLiveWallpaperPicker(payloadJson);
+        return true;
+      }
+    } catch (e) {}
+
+    // 2. Android Intent URI targeting the hidden system Live Wallpaper Chooser
+    const isAndroid = /Android/i.test(navigator.userAgent || '');
+    if (isAndroid) {
+      try {
+        window.location.href = 'intent:#Intent;action=android.service.wallpaper.LIVE_WALLPAPER_CHOOSER;end';
+        return true;
+      } catch (e) {}
+    }
+    return false;
+  }
+
+  document.getElementById('confirmApplyBtn').addEventListener('click', () => {
+    persistConfig();
+    const payload = JSON.stringify(cfg);
+    const launchedNative = launchSystemLiveWallpaperPicker(payload);
+    closePicker();
+    setPureFullscreen(true);
+    if (cfg.target === 'lock') transitionTo('lock', true);
+    else if (cfg.target === 'home') transitionTo('home', true);
+    else {
+      transitionTo('aod', true);
+      setTimeout(() => transitionTo('lock', true), 900);
+    }
+    if (launchedNative) {
+      showToast('جارٍ فتح واجهة الخلفية المتحركة في النظام...');
+    } else {
+      showToast('اربط جسر AndroidWallpaper أو Intent لفتح واجهة النظام داخل الـ APK');
+    }
+  });
+
+  document.getElementById('savePresetBtn').addEventListener('click', () => {
+    persistConfig();
+    showToast('تم حفظ إعدادات سوبر والبيبر سولار');
+  });
+
+  document.getElementById('snapshotBtn').addEventListener('click', () => {
+    try {
+      const link = document.createElement('a');
+      link.download = `super-wallpaper-solar-${cfg.theme}-${currentMode}.png`;
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+      showToast('تم تجهيز لقطة PNG');
+    } catch (e) {
+      showToast('تعذر حفظ اللقطة على هذا الجهاز');
+    }
+  });
+
+  document.getElementById('copyConfigBtn').addEventListener('click', () => {
+    const json = JSON.stringify(cfg, null, 2);
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(json).then(() => showToast('تم نسخ إعدادات الخلفية')).catch(fallbackCopy);
+    } else {
+      fallbackCopy();
+    }
+    function fallbackCopy() {
+      const ta = document.createElement('textarea');
+      ta.value = json;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+      showToast('تم نسخ إعدادات الخلفية');
+    }
+  });
+
+  document.getElementById('resetBtn').addEventListener('click', () => {
+    cfg = Object.assign({}, DEFAULT_CONFIG);
+    persistConfig();
+    applyWorld(cfg.theme);
+    sliders.forEach(([id, fmt]) => {
+      const input = document.getElementById('opt-' + id);
+      const valEl = document.getElementById('val-' + id);
+      input.value = cfg[id];
+      valEl.textContent = fmt(Number(cfg[id]));
+    });
+    ['pureAmoled', 'pulse', 'parallax', 'embers', 'rays', 'showDock', 'showFp'].forEach(id => {
+      document.getElementById('opt-' + id).checked = Boolean(cfg[id]);
+    });
+    document.querySelectorAll('#clockStyleSeg .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.style === cfg.clockStyle));
+    document.querySelectorAll('#fpsSeg .seg-btn').forEach(b => b.classList.toggle('active', Number(b.dataset.fps) === cfg.fps));
+    updateClockText();
+    updateOverlayVisibility();
+    transitionTo('aod', true);
+    showToast('تمت إعادة الضبط الافتراضي');
+  });
+
+  // Support native Android WallpaperService live mode (?wallpaper=1)
+  const urlParams = new URLSearchParams(window.location.search || '');
+  const isLiveServiceMode = urlParams.get('wallpaper') === '1';
+  const paramWorld = urlParams.get('world');
+  if (paramWorld && WORLDS[paramWorld]) {
+    cfg.theme = paramWorld;
+  }
+
+  // Expose live state control for native WallpaperService
+  function applyNativeConfigObject(parsed) {
+    if (!parsed || typeof parsed !== 'object') return;
+    cfg = Object.assign({}, DEFAULT_CONFIG, parsed);
+    if (!WORLDS[cfg.theme]) cfg.theme = 'solar';
+    applyWorld(cfg.theme);
+    updateClockText();
+    updateOverlayVisibility();
+    // Sync UI controls if visible
+    sliders.forEach(([id, fmt]) => {
+      const input = document.getElementById('opt-' + id);
+      const valEl = document.getElementById('val-' + id);
+      if (input && valEl && cfg[id] !== undefined) {
+        input.value = cfg[id];
+        valEl.textContent = fmt(Number(cfg[id]));
+      }
+    });
+    ['pureAmoled', 'pulse', 'parallax', 'embers', 'rays', 'showDock', 'showFp'].forEach(id => {
+      const el = document.getElementById('opt-' + id);
+      if (el) el.checked = Boolean(cfg[id]);
+    });
+    if (!transition) pose = getModePose(currentMode);
+    persistConfig();
+  }
+
+  window.SuperWallpaperNative = {
+    setMode: (mode) => {
+      if (mode === 'aod' || mode === 'lock' || mode === 'home') {
+        transitionTo(mode, true);
+      }
+    },
+    applyConfig: (jsonStr) => {
+      try {
+        const parsed = typeof jsonStr === 'string' ? JSON.parse(jsonStr) : jsonStr;
+        applyNativeConfigObject(parsed);
+      } catch (e) {}
+    },
+    applyConfigBase64: (b64) => {
+      try {
+        const bin = atob(b64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        const jsonStr = new TextDecoder('utf-8').decode(bytes);
+        applyNativeConfigObject(JSON.parse(jsonStr));
+      } catch (e) {}
+    }
+  };
+
+  // Boot
+  resize();
+  if (isLiveServiceMode) {
+    setPureFullscreen(true);
+    studioHeader.style.display = 'none';
+    bottomBar.style.display = 'none';
+    drawer.style.display = 'none';
+    drawerBackdrop.style.display = 'none';
+    pickerModal.style.display = 'none';
+    liveExitBtn.style.display = 'none';
+    mockStatus.style.display = 'none';
+    clockWrap.style.display = 'none';
+    fpHint.style.display = 'none';
+    mockDock.style.display = 'none';
+    tapHint.style.display = 'none';
+  }
+  applyWorld(cfg.theme);
+  updateOverlayVisibility();
+  pose = getModePose('aod');
+  requestAnimationFrame(drawWorld);
+  setTimeout(() => tapHint.classList.remove('visible'), 5200);
+})();
+</script>
+</body>
+</html>
